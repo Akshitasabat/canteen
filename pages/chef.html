@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chef Dashboard – Canteen</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="toast"></div>
+
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">👨‍🍳</span>
+      <div><h2>Chef Dashboard</h2><small>Canteen System</small></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-section="queue"><span class="nav-icon">🔥</span> Cooking Queue <span id="queue-dot" class="notif-dot" style="display:none"></span></div>
+      <div class="nav-item" data-section="done"><span class="nav-icon">✅</span> Completed Today</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user" id="sidebar-user-info"></div>
+      <button class="btn-logout" onclick="logout()">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- COOKING QUEUE -->
+    <div class="section" id="section-queue">
+      <div class="topbar">
+        <h1>🔥 Cooking Queue</h1>
+        <button class="btn btn-info btn-sm" onclick="load_queue()">🔄 Refresh</button>
+      </div>
+      <div style="background:#fff3cd;border:1px solid #ffc107;border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#856404">
+        ℹ️ Orders appear here once the cashier confirms payment. Click <strong>"🔥 Start Cooking"</strong>, then <strong>"🍽️ Food Ready"</strong> when done.
+      </div>
+      <div class="stats-grid" style="margin-bottom:20px">
+        <div class="stat-card orange"><div class="stat-val" id="count-accepted">0</div><div class="stat-lbl">Waiting to Cook</div></div>
+        <div class="stat-card blue"><div class="stat-val" id="count-cooking">0</div><div class="stat-lbl">Currently Cooking</div></div>
+      </div>
+      <div id="queue-list"></div>
+    </div>
+
+    <!-- COMPLETED TODAY -->
+    <div class="section" id="section-done" style="display:none">
+      <div class="topbar">
+        <h1>✅ Completed Today</h1>
+        <button class="btn btn-info btn-sm" onclick="load_done()">🔄 Refresh</button>
+      </div>
+      <div class="stats-grid" style="margin-bottom:20px">
+        <div class="stat-card green"><div class="stat-val" id="done-count">—</div><div class="stat-lbl">Orders Completed</div></div>
+      </div>
+      <div id="done-list"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+const CHEF_API = '../php/chef.php';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const sess = await checkSession('chef');
+  if (!sess) return;
+  setUserInfo(sess.name, 'Chef');
+  initSidebarNav();
+  startAutoRefresh(load_queue, 15000);
+});
+
+window.load_queue = async function() {
+  const el = document.getElementById('queue-list');
+  const r  = await api(CHEF_API + '?action=get_cooking_queue');
+  const dot = document.getElementById('queue-dot');
+
+  if (!r.success || !r.data.length) {
+    el.innerHTML = emptyState('😌','No orders in queue. Relax for now!');
+    dot.style.display = 'none';
+    document.getElementById('count-accepted').textContent = '0';
+    document.getElementById('count-cooking').textContent  = '0';
+    return;
+  }
+
+  dot.style.display = 'inline-block';
+  const accepted = r.data.filter(o => o.order_status === 'accepted').length;
+  const cooking  = r.data.filter(o => o.order_status === 'cooking').length;
+  document.getElementById('count-accepted').textContent = accepted;
+  document.getElementById('count-cooking').textContent  = cooking;
+
+  el.innerHTML = r.data.map(o => {
+    const isCooking  = o.order_status === 'cooking';
+    const isAccepted = o.order_status === 'accepted';
+    return `<div class="order-card ${o.order_status}">
+      <div class="order-card-header">
+        <div>
+          <span class="order-card-id">Order #${o.id}</span>
+          <span style="margin-left:10px;font-size:13px;color:#6c757d">👤 ${o.customer_name}</span>
+        </div>
+        <span class="badge-status badge-${o.order_status}">${o.order_status === 'cooking' ? '🔥 Cooking' : '⏳ Waiting'}</span>
+      </div>
+      <div class="order-card-items">🍽️ ${o.items}</div>
+      <div class="order-card-footer">
+        <span class="order-amount">${fmtCurrency(o.total_amount)}</span>
+        <span style="font-size:12px;color:#6c757d">Paid: ${fmtDate(o.paid_at)}</span>
+        <div style="display:flex;gap:8px">
+          ${isAccepted ? `<button class="btn btn-warning" onclick="startCooking(${o.id})">🔥 Start Cooking</button>` : ''}
+          ${isCooking  ? `<button class="btn btn-success" onclick="markReady(${o.id})">🍽️ Food Ready</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+};
+
+window.load_done = async function() {
+  const el = document.getElementById('done-list');
+  el.innerHTML = loadingHTML();
+  const r = await api(CHEF_API + '?action=completed_today');
+  if (!r.success || !r.data.length) {
+    el.innerHTML = emptyState('📋','No completed orders yet today.');
+    document.getElementById('done-count').textContent = '0';
+    return;
+  }
+  document.getElementById('done-count').textContent = r.data.length;
+  el.innerHTML = r.data.map(o => `
+    <div class="order-card ready">
+      <div class="order-card-header">
+        <span class="order-card-id">Order #${o.id}</span>
+        <span class="badge-status badge-ready">✅ Ready</span>
+      </div>
+      <div class="order-card-items">👤 ${o.customer_name} — ${o.items}</div>
+      <div class="order-card-footer">
+        <span style="font-size:12px;color:#6c757d">Ready at: ${fmtDate(o.ready_at)}</span>
+      </div>
+    </div>`).join('');
+};
+
+async function startCooking(orderId) {
+  const r = await api(CHEF_API, { action: 'start_cooking', order_id: orderId });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_queue();
+}
+
+async function markReady(orderId) {
+  if (!confirm('Mark this order as ready? The customer will be notified.')) return;
+  const r = await api(CHEF_API, { action: 'mark_ready', order_id: orderId });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_queue();
+}
+</script>
+</body>
+</html>

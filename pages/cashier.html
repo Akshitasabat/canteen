@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cashier Dashboard – Canteen</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="toast"></div>
+
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">💰</span>
+      <div><h2>Cashier Panel</h2><small>Canteen System</small></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-section="pending"><span class="nav-icon">⏳</span> Pending Orders <span id="pending-dot" class="notif-dot" style="display:none"></span></div>
+      <div class="nav-item" data-section="history"><span class="nav-icon">📋</span> Today's Records</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user" id="sidebar-user-info"></div>
+      <button class="btn-logout" onclick="logout()">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- PENDING ORDERS -->
+    <div class="section" id="section-pending">
+      <div class="topbar">
+        <h1>⏳ Pending Payments</h1>
+        <button class="btn btn-info btn-sm" onclick="load_pending()">🔄 Refresh</button>
+      </div>
+      <div style="background:#e8f4fd;border:1px solid #bee5eb;border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#0c5460">
+        ℹ️ When a customer comes to pay, click <strong>"✅ Mark Paid"</strong> to confirm payment and send the order to the chef.
+      </div>
+      <div id="pending-list"></div>
+    </div>
+
+    <!-- TODAY'S HISTORY -->
+    <div class="section" id="section-history" style="display:none">
+      <div class="topbar">
+        <h1>📋 Today's Processed Orders</h1>
+        <button class="btn btn-info btn-sm" onclick="load_history()">🔄 Refresh</button>
+      </div>
+      <div class="stats-grid" style="margin-bottom:20px">
+        <div class="stat-card"><div class="stat-val" id="today-count">—</div><div class="stat-lbl">Orders Processed</div></div>
+        <div class="stat-card green"><div class="stat-val" id="today-amount">—</div><div class="stat-lbl">Today's Collections</div></div>
+      </div>
+      <div id="history-list"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+const CASH_API = '../php/cashier.php';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const sess = await checkSession('cashier');
+  if (!sess) return;
+  setUserInfo(sess.name, 'Cashier');
+  initSidebarNav();
+  startAutoRefresh(load_pending, 15000);
+});
+
+window.load_pending = async function() {
+  const el = document.getElementById('pending-list');
+  const r  = await api(CASH_API + '?action=get_pending_orders');
+  const dot = document.getElementById('pending-dot');
+
+  if (!r.success || !r.data.length) {
+    el.innerHTML = emptyState('✅','No pending orders right now! All clear.');
+    dot.style.display = 'none';
+    return;
+  }
+
+  dot.style.display = 'inline-block';
+  el.innerHTML = r.data.map(o => `
+    <div class="order-card accepted">
+      <div class="order-card-header">
+        <div>
+          <span class="order-card-id">Order #${o.id}</span>
+          <span style="margin-left:10px;font-size:13px;color:#6c757d">👤 ${o.customer_name}</span>
+          ${o.customer_phone ? `<span style="margin-left:8px;font-size:12px;color:#6c757d">📞 ${o.customer_phone}</span>` : ''}
+        </div>
+        <span style="font-size:12px;color:#6c757d">${fmtDate(o.created_at)}</span>
+      </div>
+      <div class="order-card-items">🍽️ ${o.items}</div>
+      <div class="order-card-footer">
+        <span class="order-amount">${fmtCurrency(o.total_amount)}</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-success" onclick="markPaid(${o.id}, '${o.customer_name}', '${o.total_amount}')">
+            ✅ Mark Paid
+          </button>
+          <button class="btn btn-danger btn-sm" onclick="markNotPaid(${o.id})">
+            ❌ Not Paid
+          </button>
+        </div>
+      </div>
+    </div>`).join('');
+};
+
+window.load_history = async function() {
+  const el = document.getElementById('history-list');
+  el.innerHTML = loadingHTML();
+  const r  = await api(CASH_API + '?action=my_today_orders');
+  if (!r.success || !r.data.length) {
+    el.innerHTML = emptyState('📋','No orders processed today yet.');
+    document.getElementById('today-count').textContent  = '0';
+    document.getElementById('today-amount').textContent = '₹0.00';
+    return;
+  }
+  let total = 0;
+  r.data.forEach(o => total += parseFloat(o.total_amount));
+  document.getElementById('today-count').textContent  = r.data.length;
+  document.getElementById('today-amount').textContent = fmtCurrency(total);
+
+  el.innerHTML = r.data.map(o => `
+    <div class="order-card">
+      <div class="order-card-header">
+        <span class="order-card-id">Order #${o.id}</span>
+        <span class="badge-status badge-${o.order_status}">${o.order_status}</span>
+      </div>
+      <div class="order-card-items">👤 ${o.customer_name} — ${o.items}</div>
+      <div class="order-card-footer">
+        <span class="order-amount">${fmtCurrency(o.total_amount)}</span>
+        <span style="font-size:12px;color:#6c757d">Paid: ${fmtDate(o.paid_at)}</span>
+      </div>
+    </div>`).join('');
+};
+
+async function markPaid(orderId, customerName, amount) {
+  if (!confirm(`Confirm payment of ${fmtCurrency(amount)} from ${customerName}?`)) return;
+  const r = await api(CASH_API, { action: 'mark_paid', order_id: orderId });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_pending();
+}
+
+async function markNotPaid(orderId) {
+  const r = await api(CASH_API, { action: 'mark_not_paid', order_id: orderId });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_pending();
+}
+</script>
+</body>
+</html>

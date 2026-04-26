@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+
+<div id="posts">
+    <p>Post 1</p>
+    <p>Post 2</p>
+</div>
+
+<button id="load">Load More</button>
+
+<script>
+$("#load").click(function(){
+    $.ajax({
+        url:"load.php",
+        success:function(data){
+            $("#posts").append(data);
+        }
+    });
+});
+</script>
+
+</body>
+</html>

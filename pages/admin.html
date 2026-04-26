@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard – Canteen</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="toast"></div>
+
+<div class="dashboard-layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">🍽️</span>
+      <div><h2>Canteen Admin</h2><small>Management Panel</small></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-section="dashboard"><span class="nav-icon">📊</span> Dashboard</div>
+      <div class="nav-item" data-section="customers"><span class="nav-icon">👥</span> Customers</div>
+      <div class="nav-item" data-section="staff"><span class="nav-icon">👨‍💼</span> Staff</div>
+      <div class="nav-item" data-section="approvals"><span class="nav-icon">✅</span> Approvals <span id="pending-dot" class="notif-dot" style="display:none"></span></div>
+      <div class="nav-item" data-section="menu"><span class="nav-icon">🍜</span> Menu</div>
+      <div class="nav-item" data-section="orders"><span class="nav-icon">🧾</span> Orders</div>
+      <div class="nav-item" data-section="earnings"><span class="nav-icon">💰</span> Earnings</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user" id="sidebar-user-info">Admin</div>
+      <button class="btn-logout" onclick="logout()">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- DASHBOARD -->
+    <div class="section" id="section-dashboard">
+      <div class="topbar"><h1>📊 Dashboard Overview</h1></div>
+      <div class="stats-grid" id="stats-grid">
+        <div class="stat-card"><div class="stat-val" id="stat-customers">—</div><div class="stat-lbl">Total Customers</div></div>
+        <div class="stat-card green"><div class="stat-val" id="stat-staff">—</div><div class="stat-lbl">Active Staff</div></div>
+        <div class="stat-card orange"><div class="stat-val" id="stat-pending">—</div><div class="stat-lbl">Pending Approvals</div></div>
+        <div class="stat-card blue"><div class="stat-val" id="stat-today">—</div><div class="stat-lbl">Today's Earnings</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🧾</span> Recent Orders</div>
+        <div id="recent-orders-list" class="table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div class="section" id="section-customers" style="display:none">
+      <div class="topbar"><h1>👥 Customers</h1></div>
+      <div class="card">
+        <div class="card-title"><span class="icon">👥</span> All Customers</div>
+        <div id="customers-list" class="table-wrap"><div class="loading"><div class="spinner"></div> Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- STAFF -->
+    <div class="section" id="section-staff" style="display:none">
+      <div class="topbar"><h1>👨‍💼 Staff Management</h1></div>
+      <div class="card">
+        <div class="card-title"><span class="icon">👨‍💼</span> All Staff Members</div>
+        <div id="staff-list" class="table-wrap"><div class="loading"><div class="spinner"></div> Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- APPROVALS -->
+    <div class="section" id="section-approvals" style="display:none">
+      <div class="topbar"><h1>✅ Pending Approvals</h1></div>
+      <div class="card">
+        <div class="card-title"><span class="icon">⏳</span> Staff Registration Requests</div>
+        <div id="approvals-list"></div>
+      </div>
+    </div>
+
+    <!-- MENU -->
+    <div class="section" id="section-menu" style="display:none">
+      <div class="topbar"><h1>🍜 Menu Management</h1></div>
+      <div class="card">
+        <div class="card-title"><span class="icon">➕</span> Add New Menu Item</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Item Name *</label>
+            <input type="text" class="form-control" id="mi-name" placeholder="e.g. Veg Thali">
+          </div>
+          <div class="form-group">
+            <label>Category</label>
+            <select class="form-control" id="mi-cat">
+              <option value="">Select Category...</option>
+              <option value="Main Course">Main Course</option>
+              <option value="Snacks">Snacks</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Desserts">Desserts</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Price (₹) *</label>
+            <input type="number" class="form-control" id="mi-price" placeholder="0.00" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <input type="text" class="form-control" id="mi-desc" placeholder="Short description">
+          </div>
+        </div>
+        <div style="margin-top:14px">
+          <button class="btn btn-primary" onclick="addMenuItem()">➕ Add Item</button>
+          <button class="btn btn-secondary" onclick="clearMenuForm()" style="margin-left:8px">✖ Clear</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🍜</span> Current Menu</div>
+        <div id="menu-list" class="table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- ORDERS -->
+    <div class="section" id="section-orders" style="display:none">
+      <div class="topbar"><h1>🧾 All Orders</h1></div>
+      <div class="card">
+        <div class="card-title"><span class="icon">🧾</span> Order History</div>
+        <div id="orders-list" class="table-wrap"></div>
+      </div>
+    </div>
+
+    <!-- EARNINGS -->
+    <div class="section" id="section-earnings" style="display:none">
+      <div class="topbar"><h1>💰 Earnings Report</h1></div>
+      <div id="earnings-tabs">
+        <div class="tabs">
+          <button class="tab-btn" data-tab="earn-daily">📅 Daily</button>
+          <button class="tab-btn" data-tab="earn-monthly">📆 Monthly</button>
+          <button class="tab-btn" data-tab="earn-yearly">📊 Yearly</button>
+        </div>
+        <div id="earn-daily" class="tab-panel">
+          <div class="card"><div class="card-title">Daily Earnings</div><div id="earn-daily-data" class="table-wrap"></div></div>
+        </div>
+        <div id="earn-monthly" class="tab-panel">
+          <div class="card"><div class="card-title">Monthly Earnings</div><div id="earn-monthly-data" class="table-wrap"></div></div>
+        </div>
+        <div id="earn-yearly" class="tab-panel">
+          <div class="card"><div class="card-title">Yearly Earnings</div><div id="earn-yearly-data" class="table-wrap"></div></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- EDIT MENU MODAL -->
+<div class="modal-backdrop" id="modal-edit-menu">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>✏️ Edit Menu Item</h3>
+      <button class="btn-close" onclick="closeModal('modal-edit-menu')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-mi-id">
+      <div class="form-group"><label>Item Name *</label><input type="text" class="form-control" id="edit-mi-name"></div>
+<div class="form-group">
+  <label>Category</label>
+  <select class="form-control" id="edit-mi-cat">
+    <option value="">Select Category...</option>
+    <option value="Main Course">Main Course</option>
+    <option value="Snacks">Snacks</option>
+    <option value="Beverages">Beverages</option>
+    <option value="Desserts">Desserts</option>
+  </select>
+</div>      <div class="form-group"><label>Price (₹) *</label><input type="number" class="form-control" id="edit-mi-price" min="0" step="0.01"></div>
+      <div class="form-group"><label>Description</label><input type="text" class="form-control" id="edit-mi-desc"></div>
+      <div class="form-group"><label>Available</label>
+        <select class="form-control" id="edit-mi-avail">
+          <option value="1">✅ Yes</option>
+          <option value="0">❌ No</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-edit-menu')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveMenuItem()">💾 Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- SALARY MODAL -->
+<div class="modal-backdrop" id="modal-salary">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>💵 Set Salary</h3>
+      <button class="btn-close" onclick="closeModal('modal-salary')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="salary-staff-id">
+      <div class="form-group">
+        <label>Monthly Salary (₹)</label>
+        <input type="number" class="form-control" id="salary-amount" min="0" step="100" placeholder="Enter amount">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('modal-salary')">Cancel</button>
+      <button class="btn btn-success" onclick="saveSalary()">💾 Save Salary</button>
+    </div>
+  </div>
+</div>
+
+<!-- CUSTOMER ORDERS MODAL -->
+<div class="modal-backdrop" id="modal-cust-orders">
+  <div class="modal" style="max-width:600px">
+    <div class="modal-header">
+      <h3>🧾 Customer Orders</h3>
+      <button class="btn-close" onclick="closeModal('modal-cust-orders')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="cust-orders-data"></div>
+    </div>
+  </div>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+const ADMIN_API = '../php/admin.php';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const sess = await checkSession('admin');
+  if (!sess) return;
+  initSidebarNav();
+  initTabs('earnings-tabs');
+});
+
+// ── SECTION LOADERS ──────────────────────────
+
+window.load_dashboard = async function() {
+  const r = await api(ADMIN_API + '?action=stats');
+  if (r.success) {
+    document.getElementById('stat-customers').textContent = r.customers;
+    document.getElementById('stat-staff').textContent     = r.staff;
+    document.getElementById('stat-pending').textContent   = r.pending;
+    document.getElementById('stat-today').textContent     = fmtCurrency(r.today_earning);
+    if (r.pending > 0) document.getElementById('pending-dot').style.display = 'inline-block';
+  }
+  const or = await api(ADMIN_API + '?action=get_orders');
+  if (or.success) renderOrdersTable(or.data.slice(0,10), 'recent-orders-list');
+};
+
+window.load_customers = async function() {
+  const r = await api(ADMIN_API + '?action=get_customers');
+  const el = document.getElementById('customers-list');
+  if (!r.success || !r.data.length) { el.innerHTML = emptyState('👥','No customers yet.'); return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Actions</th></tr></thead>
+    <tbody>${r.data.map(c => `<tr>
+      <td>${c.id}</td><td>${c.name}</td>
+      <td>${c.email||'—'}</td><td>${c.phone||'—'}</td>
+      <td>${c.total_orders}</td><td>${fmtCurrency(c.total_spent)}</td>
+      <td><button class="btn btn-info btn-sm" onclick="viewCustOrders(${c.id},'${c.name}')">🧾 Orders</button></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+};
+
+window.load_staff = async function() {
+  const r = await api(ADMIN_API + '?action=get_staff');
+  const el = document.getElementById('staff-list');
+  if (!r.success || !r.data.length) { el.innerHTML = emptyState('👨‍💼','No staff yet.'); return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>#</th><th>Name</th><th>Role</th><th>Status</th><th>Present</th><th>Salary (₹)</th><th>Actions</th></tr></thead>
+    <tbody>${r.data.map(s => `<tr>
+      <td>${s.id}</td><td>${s.name}</td>
+      <td><select class="form-control" style="padding:4px 8px;font-size:12px" onchange="setRole(${s.id},this.value)">
+        <option value="chef" ${s.role==='chef'?'selected':''}>👨‍🍳 Chef</option>
+        <option value="cashier" ${s.role==='cashier'?'selected':''}>💰 Cashier</option>
+      </select></td>
+      <td><span class="badge-status badge-${s.status}">${s.status}</span></td>
+<td>
+  <select class="form-control" style="padding:4px 8px; font-size:12px; width: 90px; background-color: ${s.is_present ? '#d4edda' : '#f8d7da'}; color: ${s.is_present ? '#155724' : '#721c24'};" onchange="setAttendance(${s.id}, this.value)">
+    <option value="1" ${s.is_present ? 'selected' : ''}>Present</option>
+    <option value="0" ${!s.is_present ? 'selected' : ''}>Absent</option>
+  </select>
+</td>      <td>${fmtCurrency(s.salary)}</td>
+      <td style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-warning btn-sm" onclick="openSalaryModal(${s.id},${s.salary})">💵 Salary</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteStaff(${s.id},'${s.name}')">🗑️ Remove</button>
+      </td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+};
+
+window.load_approvals = async function() {
+  const r = await api(ADMIN_API + '?action=get_staff');
+  const el = document.getElementById('approvals-list');
+  const pending = r.data ? r.data.filter(s => s.status === 'pending') : [];
+  if (!pending.length) { el.innerHTML = emptyState('✅','No pending approvals!'); return; }
+  el.innerHTML = pending.map(s => `
+    <div class="order-card" style="margin-bottom:12px">
+      <div class="order-card-header">
+        <div><strong>${s.name}</strong> <span class="badge-status badge-pending">pending</span></div>
+        <span style="font-size:12px;color:#6c757d">${fmtDate(s.created_at)}</span>
+      </div>
+      <div style="font-size:13px;color:#6c757d;margin-bottom:12px">
+        Role: <strong>${s.role}</strong> &nbsp;|&nbsp; ${s.email||s.phone}
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-success btn-sm" onclick="approveStaff(${s.id})">✅ Approve</button>
+        <button class="btn btn-danger btn-sm"  onclick="rejectStaff(${s.id})">❌ Reject</button>
+      </div>
+    </div>`).join('');
+};
+
+window.load_menu = async function() {
+  const r = await api(ADMIN_API + '?action=get_menu');
+  const el = document.getElementById('menu-list');
+  if (!r.success || !r.data.length) { el.innerHTML = emptyState('🍜','No menu items yet.'); return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>#</th><th>Name</th><th>Category</th><th>Price</th><th>Available</th><th>Actions</th></tr></thead>
+    <tbody>${r.data.map(m => `<tr>
+      <td>${m.id}</td><td>${m.name}</td><td>${m.category||'—'}</td>
+      <td>${fmtCurrency(m.price)}</td>
+      <td><span class="badge-status ${m.is_available?'badge-approved':'badge-rejected'}">${m.is_available?'Yes':'No'}</span></td>
+      <td style="display:flex;gap:6px">
+        <button class="btn btn-warning btn-sm" onclick="openEditMenu(${m.id},'${escQ(m.name)}','${escQ(m.category)}',${m.price},'${escQ(m.description)}',${m.is_available?1:0})">✏️ Edit</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMenuItem(${m.id},'${escQ(m.name)}')">🗑️ Delete</button>
+      </td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+};
+
+window.load_orders = async function() {
+  const r = await api(ADMIN_API + '?action=get_orders');
+  renderOrdersTable(r.data || [], 'orders-list');
+};
+
+window.load_earnings = async function() {
+  loadDailyEarnings(); loadMonthlyEarnings(); loadYearlyEarnings();
+};
+
+function renderOrdersTable(data, targetId) {
+  const el = document.getElementById(targetId);
+  if (!data.length) { el.innerHTML = emptyState('🧾','No orders found.'); return; }
+  el.innerHTML = `<table>
+    <thead><tr><th>#</th><th>Customer</th><th>Amount</th><th>Payment</th><th>Status</th><th>Cashier</th><th>Chef</th><th>Date</th></tr></thead>
+    <tbody>${data.map(o => `<tr>
+      <td>${o.id}</td><td>${o.customer_name}</td>
+      <td>${fmtCurrency(o.total_amount)}</td>
+      <td><span class="badge-status badge-${o.payment_status}">${o.payment_status}</span></td>
+      <td><span class="badge-status badge-${o.order_status}">${o.order_status}</span></td>
+      <td>${o.cashier_name||'—'}</td><td>${o.chef_name||'—'}</td>
+      <td>${fmtDate(o.created_at)}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+}
+
+async function loadDailyEarnings() {
+  const r = await api(ADMIN_API + '?action=earnings_daily');
+  const el = document.getElementById('earn-daily-data');
+  if (!r.success||!r.data.length){el.innerHTML=emptyState('💰','No earnings data.');return;}
+  el.innerHTML=`<table><thead><tr><th>Date</th><th>Orders</th><th>Total Amount</th></tr></thead>
+  <tbody>${r.data.map(d=>`<tr><td>${fmtDateOnly(d.day)}</td><td>${d.total_orders}</td><td>${fmtCurrency(d.total_amount)}</td></tr>`).join('')}</tbody></table>`;
+}
+async function loadMonthlyEarnings() {
+  const r = await api(ADMIN_API + '?action=earnings_monthly');
+  const el = document.getElementById('earn-monthly-data');
+  if (!r.success||!r.data.length){el.innerHTML=emptyState('💰','No earnings data.');return;}
+  el.innerHTML=`<table><thead><tr><th>Month</th><th>Orders</th><th>Total Amount</th></tr></thead>
+  <tbody>${r.data.map(d=>`<tr><td>${d.month}</td><td>${d.total_orders}</td><td>${fmtCurrency(d.total_amount)}</td></tr>`).join('')}</tbody></table>`;
+}
+async function loadYearlyEarnings() {
+  const r = await api(ADMIN_API + '?action=earnings_yearly');
+  const el = document.getElementById('earn-yearly-data');
+  if (!r.success||!r.data.length){el.innerHTML=emptyState('💰','No earnings data.');return;}
+  el.innerHTML=`<table><thead><tr><th>Year</th><th>Orders</th><th>Total Amount</th></tr></thead>
+  <tbody>${r.data.map(d=>`<tr><td>${d.year}</td><td>${d.total_orders}</td><td>${fmtCurrency(d.total_amount)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ── ACTIONS ──────────────────────────────────
+
+async function approveStaff(id) {
+  if (!confirm('Approve this staff member?')) return;
+  const r = await api(ADMIN_API, { action: 'approve_staff', id });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) { load_approvals(); load_staff(); load_dashboard(); }
+}
+async function setAttendance(id, status) {
+  const r = await api(ADMIN_API, { action: 'set_attendance', id: id, is_present: status });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_staff(); 
+}
+async function rejectStaff(id) {
+  if (!confirm('Reject this staff member?')) return;
+  const r = await api(ADMIN_API, { action: 'reject_staff', id });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) { load_approvals(); }
+}
+async function deleteStaff(id, name) {
+  if (!confirm(`Remove ${name} from staff? This cannot be undone.`)) return;
+  const r = await api(ADMIN_API, { action: 'delete_staff', id });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_staff();
+}
+async function setRole(id, role) {
+  const r = await api(ADMIN_API, { action: 'set_role', id, role });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_staff();
+}
+
+function openSalaryModal(id, current) {
+  document.getElementById('salary-staff-id').value = id;
+  document.getElementById('salary-amount').value   = current;
+  openModal('modal-salary');
+}
+async function saveSalary() {
+  const id     = document.getElementById('salary-staff-id').value;
+  const salary = document.getElementById('salary-amount').value;
+  const r      = await api(ADMIN_API, { action: 'set_salary', id, salary });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) { closeModal('modal-salary'); load_staff(); }
+}
+
+async function addMenuItem() {
+  const name  = document.getElementById('mi-name').value.trim();
+  const cat   = document.getElementById('mi-cat').value.trim();
+  const price = document.getElementById('mi-price').value;
+  const desc  = document.getElementById('mi-desc').value.trim();
+  if (!name || !price) { showToast('Name and price are required.', 'error'); return; }
+  const r = await api(ADMIN_API, { action: 'add_menu_item', name, category: cat, price, description: desc });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) { clearMenuForm(); load_menu(); }
+}
+
+function clearMenuForm() {
+  ['mi-name','mi-cat','mi-price','mi-desc'].forEach(id => document.getElementById(id).value = '');
+}
+
+function openEditMenu(id, name, cat, price, desc, avail) {
+  document.getElementById('edit-mi-id').value    = id;
+  document.getElementById('edit-mi-name').value  = name;
+  document.getElementById('edit-mi-cat').value   = cat;
+  document.getElementById('edit-mi-price').value = price;
+  document.getElementById('edit-mi-desc').value  = desc;
+  document.getElementById('edit-mi-avail').value = avail;
+  openModal('modal-edit-menu');
+}
+async function saveMenuItem() {
+  const id    = document.getElementById('edit-mi-id').value;
+  const name  = document.getElementById('edit-mi-name').value.trim();
+  const cat   = document.getElementById('edit-mi-cat').value.trim();
+  const price = document.getElementById('edit-mi-price').value;
+  const desc  = document.getElementById('edit-mi-desc').value.trim();
+  const avail = document.getElementById('edit-mi-avail').value;
+  if (!name || !price) { showToast('Name and price required.', 'error'); return; }
+  const r = await api(ADMIN_API, { action: 'update_menu_item', id, name, category: cat, price, description: desc, is_available: avail });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) { closeModal('modal-edit-menu'); load_menu(); }
+}
+async function deleteMenuItem(id, name) {
+  if (!confirm(`Delete "${name}" from menu?`)) return;
+  const r = await api(ADMIN_API, { action: 'delete_menu_item', id });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) load_menu();
+}
+
+async function viewCustOrders(id, name) {
+  document.querySelector('#modal-cust-orders .modal-header h3').textContent = `🧾 ${name}'s Orders`;
+  const el = document.getElementById('cust-orders-data');
+  el.innerHTML = loadingHTML();
+  openModal('modal-cust-orders');
+  const r = await api(ADMIN_API + `?action=get_customer_orders&customer_id=${id}`);
+  if (!r.success || !r.data.length) { el.innerHTML = emptyState('🧾','No orders found.'); return; }
+  el.innerHTML = r.data.map(o => `
+    <div class="order-card" style="margin-bottom:12px">
+      <div class="order-card-header">
+        <span class="order-card-id">Order #${o.id}</span>
+        <span class="badge-status badge-${o.payment_status}">${o.payment_status}</span>
+      </div>
+      <div class="order-card-items">${o.items}</div>
+      <div class="order-card-footer">
+        <span class="order-amount">${fmtCurrency(o.total_amount)}</span>
+        <span class="badge-status badge-${o.order_status}">${o.order_status}</span>
+        <span style="font-size:12px;color:#6c757d">${fmtDate(o.created_at)}</span>
+      </div>
+    </div>`).join('');
+}
+
+function escQ(s) { return (s||'').replace(/'/g,"\\'"); }
+</script>
+</body>
+</html>

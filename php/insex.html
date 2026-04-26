@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+</head>
+<body>
+
+<input type="text" id="search" placeholder="Search product">
+<div id="result"></div>
+
+<script>
+$("#search").keyup(function(){
+    let txt = $(this).val();
+
+    $.ajax({
+        url:"search.php",
+        type:"POST",
+        data:{search:txt},
+        success:function(data){
+            $("#result").html(data);
+        }
+    });
+});
+</script>
+
+</body>
+</html>

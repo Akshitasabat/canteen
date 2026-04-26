@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Customer Dashboard – Canteen</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div id="toast"></div>
+
+<div class="dashboard-layout">
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <span class="logo-icon">🍽️</span>
+      <div><h2>Canteen</h2><small>Customer Portal</small></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-item active" data-section="order"><span class="nav-icon">🍜</span> Place Order</div>
+      <div class="nav-item" data-section="myorders"><span class="nav-icon">🧾</span> My Orders</div>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="sidebar-user" id="sidebar-user-info"></div>
+      <button class="btn-logout" onclick="logout()">🚪 Logout</button>
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- ORDER SECTION -->
+    <div class="section" id="section-order">
+      <div class="topbar">
+        <h1>🍜 Place Your Order</h1>
+        <div>
+          <span id="cart-summary" style="font-size:13px;color:#6c757d;margin-right:12px"></span>
+          <button class="btn btn-primary" onclick="placeOrder()">🛒 Place Order</button>
+        </div>
+      </div>
+
+      <!-- Category Filter -->
+      <div style="margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap" id="cat-filters"></div>
+
+      <div id="menu-container">
+        <div class="loading"><div class="spinner"></div> Loading menu...</div>
+      </div>
+
+      <!-- Cart Summary Card -->
+      <div class="card" id="cart-card" style="display:none;margin-top:20px">
+        <div class="card-title"><span class="icon">🛒</span> Your Cart</div>
+        <div id="cart-items-list"></div>
+        <div style="text-align:right;margin-top:12px;font-size:18px;font-weight:700;color:#e65c00">
+          Total: <span id="cart-total">₹0.00</span>
+        </div>
+        <div style="margin-top:14px;padding:12px;background:#fff3cd;border-radius:8px;font-size:13px;color:#856404">
+          ℹ️ After placing your order, please visit the <strong>cashier counter</strong> to make the payment.
+        </div>
+        <div style="margin-top:12px;display:flex;gap:10px">
+          <button class="btn btn-primary" onclick="placeOrder()">✅ Confirm Order</button>
+          <button class="btn btn-secondary" onclick="clearCart()">✖ Clear Cart</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MY ORDERS SECTION -->
+    <div class="section" id="section-myorders" style="display:none">
+      <div class="topbar">
+        <h1>🧾 My Orders</h1>
+        <button class="btn btn-info btn-sm" onclick="load_myorders()">🔄 Refresh</button>
+      </div>
+      <div id="my-orders-list"></div>
+    </div>
+
+  </main>
+</div>
+
+<script src="../js/app.js"></script>
+<script>
+const CUST_API = '../php/customer.php';
+let cart = {};       // { menu_item_id: { name, price, qty } }
+let allItems = [];
+let currentCat = 'All';
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const sess = await checkSession('customer');
+  if (!sess) return;
+  setUserInfo(sess.name, 'Customer');
+  initSidebarNav();
+});
+
+window.load_order = async function() {
+  await loadMenu();
+};
+
+window.load_myorders = async function() {
+  const el = document.getElementById('my-orders-list');
+  el.innerHTML = loadingHTML();
+  const r = await api(CUST_API + '?action=my_orders');
+  if (!r.success || !r.data.length) { el.innerHTML = emptyState('🧾','No orders yet. Browse the menu and place your first order!'); return; }
+  el.innerHTML = r.data.map(o => {
+    let statusClass = o.order_status;
+    let statusIcon  = { pending:'⏳', accepted:'✅', cooking:'🔥', ready:'🍽️', delivered:'✅' }[o.order_status] || '⏳';
+    let readyBadge  = o.order_status === 'ready' ? `<div style="background:#d4edda;color:#155724;padding:10px 14px;border-radius:8px;font-weight:600;margin-top:10px">🔔 Your food is READY! Please collect from the counter.</div>` : '';
+    return `<div class="order-card ${statusClass}">
+      <div class="order-card-header">
+        <span class="order-card-id">Order #${o.id}</span>
+        <span class="badge-status badge-${o.payment_status}">${o.payment_status}</span>
+      </div>
+      <div class="order-card-items">${o.items}</div>
+      ${readyBadge}
+      <div class="order-card-footer">
+        <span class="order-amount">${fmtCurrency(o.total_amount)}</span>
+        <span class="badge-status badge-${o.order_status}">${statusIcon} ${o.order_status}</span>
+        <span style="font-size:12px;color:#6c757d">${fmtDate(o.created_at)}</span>
+      </div>
+    </div>`;
+  }).join('');
+};
+
+async function loadMenu() {
+  const el = document.getElementById('menu-container');
+  const r  = await api(CUST_API + '?action=get_menu');
+  if (!r.success) { el.innerHTML = emptyState('❌','Failed to load menu.'); return; }
+  allItems = r.data;
+
+  // Build category filters
+  const cats = ['All', ...new Set(r.data.map(i => i.category).filter(Boolean))];
+  document.getElementById('cat-filters').innerHTML = cats.map(c =>
+    `<button class="btn ${c===currentCat?'btn-primary':'btn-secondary'} btn-sm" onclick="filterCat('${c}')">${c}</button>`
+  ).join('');
+
+  renderMenu();
+}
+
+function filterCat(cat) {
+  currentCat = cat;
+  document.querySelectorAll('#cat-filters .btn').forEach(b => {
+    b.className = 'btn btn-sm ' + (b.textContent.trim() === cat ? 'btn-primary' : 'btn-secondary');
+  });
+  renderMenu();
+}
+
+function renderMenu() {
+  const filtered = currentCat === 'All' ? allItems : allItems.filter(i => i.category === currentCat);
+  const el       = document.getElementById('menu-container');
+  if (!filtered.length) { el.innerHTML = emptyState('🍜','No items in this category.'); return; }
+  el.innerHTML = `<div class="menu-grid">${filtered.map(item => {
+    const qty = cart[item.id]?.qty || 0;
+    return `<div class="menu-card ${qty>0?'selected':''}" id="mc-${item.id}">
+      <div class="item-name">${item.name}</div>
+      <div class="item-cat">${item.category||''}</div>
+      ${item.description ? `<div style="font-size:12px;color:#6c757d;margin-bottom:6px">${item.description}</div>` : ''}
+      <div class="item-price">${fmtCurrency(item.price)}</div>
+      <div class="qty-control">
+        <button class="qty-btn" onclick="changeQty(${item.id},-1)">−</button>
+        <span class="qty-val" id="qty-${item.id}">${qty}</span>
+        <button class="qty-btn" onclick="changeQty(${item.id},1)">+</button>
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function changeQty(id, delta) {
+  const item = allItems.find(i => i.id == id);
+  if (!item) return;
+  const current = cart[id]?.qty || 0;
+  const newQty  = Math.max(0, current + delta);
+  if (newQty === 0) {
+    delete cart[id];
+  } else {
+    cart[id] = { name: item.name, price: parseFloat(item.price), qty: newQty };
+  }
+  // Update display
+  const qtyEl = document.getElementById('qty-' + id);
+  const card  = document.getElementById('mc-' + id);
+  if (qtyEl) qtyEl.textContent = newQty;
+  if (card) card.classList.toggle('selected', newQty > 0);
+  updateCartUI();
+}
+
+function updateCartUI() {
+  const items = Object.entries(cart);
+  const total = items.reduce((s,[,v]) => s + v.price * v.qty, 0);
+  const count = items.reduce((s,[,v]) => s + v.qty, 0);
+
+  document.getElementById('cart-summary').textContent = count ? `🛒 ${count} item(s) – ${fmtCurrency(total)}` : '';
+  const cartCard = document.getElementById('cart-card');
+  if (!items.length) { cartCard.style.display = 'none'; return; }
+
+  cartCard.style.display = 'block';
+  document.getElementById('cart-items-list').innerHTML = items.map(([id,v]) =>
+    `<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f0f0">
+      <span>${v.name} × ${v.qty}</span>
+      <strong>${fmtCurrency(v.price * v.qty)}</strong>
+    </div>`
+  ).join('');
+  document.getElementById('cart-total').textContent = fmtCurrency(total);
+}
+
+function clearCart() {
+  cart = {};
+  renderMenu();
+  updateCartUI();
+}
+
+async function placeOrder() {
+  const items = Object.entries(cart);
+  if (!items.length) { showToast('Please add items to your cart first.', 'error'); return; }
+  if (!confirm('Confirm your order? You will need to pay at the cashier counter.')) return;
+  const payload = items.map(([id, v]) => ({ menu_item_id: parseInt(id), quantity: v.qty }));
+  const r = await api(CUST_API, { action: 'place_order', items: JSON.stringify(payload) });
+  showToast(r.message, r.success ? 'success' : 'error');
+  if (r.success) { clearCart(); }
+}
+
+// Auto-refresh my orders to detect "ready" status
+setInterval(() => {
+  if (document.getElementById('section-myorders').style.display !== 'none') load_myorders();
+}, 20000);
+</script>
+</body>
+</html>
